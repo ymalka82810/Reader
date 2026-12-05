@@ -16,9 +16,9 @@ interface CapacitorBridge {
 const call = <T>(method: string, options?: object) =>
   (globalThis as unknown as { Capacitor: CapacitorBridge }).Capacitor.nativePromise<T>('DeviceBooks', method, options)
 
-const CHUNK = 768 * 1024 // a multiple of 3, so every piece is a whole base64 text of its own
+export const CHUNK = 768 * 1024 // a multiple of 3, so every piece is a whole base64 text of its own
 
-const toBase64 = (blob: Blob) =>
+export const toBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(String(r.result).split(',')[1] ?? '')

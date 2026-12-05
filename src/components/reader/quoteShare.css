@@ -2,3 +2,13 @@
 .quote-share .quote-preview { width: 100%; max-height: 32vh; object-fit: contain; border-radius: var(--radius-md); border: 1px solid var(--border); }
 .quote-share input { font: inherit; padding: .5rem .7rem; border-radius: var(--radius-lg); border: 1px solid var(--border); background: transparent; color: inherit; }
 .quote-share .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.quote-share .quote-design { display: flex; flex-direction: column; gap: .7rem; padding: .7rem; border-radius: var(--radius-lg); background: var(--fill); border: 1px solid var(--border-subtle); }
+.quote-share .quote-field { display: flex; flex-direction: column; gap: .3rem; font-size: .9em; }
+.quote-share .quote-swatches { display: flex; flex-wrap: wrap; gap: .45rem; }
+.quote-share .swatch { width: 40px; height: 40px; border: 2px solid var(--border-strong); font-weight: 700; box-shadow: var(--shadow-sm); }
+.quote-share .swatch.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.quote-share .quote-colors { display: flex; gap: 1rem; }
+.quote-share .quote-colors label { display: flex; align-items: center; gap: .5rem; }
+.quote-share input[type="color"] { width: 44px; height: 44px; padding: 3px; cursor: pointer; }
+.quote-share select { font: inherit; padding: .5rem .7rem; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--bg); color: inherit; }
+.quote-share .seg button { padding-inline: .4rem; }
