@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { creditAnchor, wrapLines } from './quoteImage'
-import { DEFAULT_STYLE, parseStyle, styleColors, styleDecor } from './quoteStyle'
+import { DEFAULT_STYLE, GROUPS, parseStyle, PRESETS, styleColors, styleDecor, styleFont } from './quoteStyle'
+import { FONTS } from './settings'
 
 const measure = (s: string) => s.length
 
@@ -47,6 +48,19 @@ describe('quote style', () => {
     expect(styleDecor({ ...DEFAULT_STYLE, preset: 'gold', decor: 'stars' }).decor).toBe('stars')
     expect(styleDecor(DEFAULT_STYLE).decor).toBe('none')
     expect(parseStyle({ decor: 'nope' }).decor).toBe('auto')
+    expect(styleDecor({ ...DEFAULT_STYLE, preset: 'love' }).decor).toBe('hearts')
+    expect(styleDecor({ ...DEFAULT_STYLE, preset: 'steampunk' }).decor).toBe('gears')
+  })
+
+  it('every theme has a name in every list and a font that exists', () => {
+    expect(new Set(PRESETS.map((p) => p.id)).size).toBe(PRESETS.length)
+    for (const p of PRESETS) {
+      expect(GROUPS).toContain(p.group)
+      if (p.font) expect(p.font in FONTS).toBe(true)
+    }
+    expect(styleFont({ ...DEFAULT_STYLE, preset: 'apple' }, 'serif')).toBe('sans')
+    expect(styleFont({ ...DEFAULT_STYLE, preset: 'apple', font: 'mono' }, 'serif')).toBe('mono')
+    expect(styleFont(DEFAULT_STYLE, 'serif')).toBe('serif')
   })
 
   it('picks the colours of the theme, a preset or the custom pair', () => {
