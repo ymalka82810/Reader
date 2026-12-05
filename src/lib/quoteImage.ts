@@ -44,8 +44,28 @@ export type CreditPlace = 'top' | 'bottom'
 export type CreditAlign = 'auto' | 'right' | 'center' | 'left'
 
 /** a graphic drawn behind the text, in the theme's accent colour */
-export type Decor = 'none' | 'frame' | 'quotemark' | 'dots' | 'stripes' | 'circles' | 'waves' | 'corners' | 'stars'
-export const DECORS: Decor[] = ['none', 'frame', 'quotemark', 'dots', 'stripes', 'circles', 'waves', 'corners', 'stars']
+export type Decor =
+  | 'none'
+  | 'frame'
+  | 'quotemark'
+  | 'dots'
+  | 'stripes'
+  | 'circles'
+  | 'waves'
+  | 'corners'
+  | 'stars'
+  | 'hearts'
+  | 'gears'
+  | 'confetti'
+  | 'rays'
+  | 'mountains'
+  | 'aurora'
+  | 'lines'
+  | 'snow'
+export const DECORS: Decor[] = [
+  'none', 'frame', 'quotemark', 'dots', 'stripes', 'circles', 'waves', 'corners', 'stars',
+  'hearts', 'gears', 'confetti', 'rays', 'mountains', 'aurora', 'lines', 'snow',
+]
 
 export interface QuoteImageOptions {
   /** the quoted passage, without quotation marks: they are added here */
@@ -89,6 +109,42 @@ const sparkle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numbe
   ctx.quadraticCurveTo(cx, cy, cx - r, cy)
   ctx.quadraticCurveTo(cx, cy, cx, cy - r)
   ctx.fill()
+}
+
+const heart = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, rot: number) => {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(rot)
+  ctx.beginPath()
+  ctx.moveTo(0, size * 0.4)
+  ctx.bezierCurveTo(-size, -size * 0.1, -size * 0.5, -size * 0.9, 0, -size * 0.35)
+  ctx.bezierCurveTo(size * 0.5, -size * 0.9, size, -size * 0.1, 0, size * 0.4)
+  ctx.fill()
+  ctx.restore()
+}
+
+/** a toothed wheel with a hole in the middle */
+const gear = (ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, teeth: number, rot: number) => {
+  const step = (Math.PI * 2) / teeth
+  const inner = r * 0.82
+  ctx.beginPath()
+  for (let k = 0; k < teeth; k++) {
+    const a = rot + k * step
+    for (const [rad, f] of [[inner, 0], [r, 0.12], [r, 0.38], [inner, 0.5]] as const) {
+      const x = cx + Math.cos(a + f * step) * rad
+      const y = cy + Math.sin(a + f * step) * rad
+      if (k === 0 && f === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+  }
+  ctx.closePath()
+  ctx.moveTo(cx + r * 0.3, cy)
+  ctx.arc(cx, cy, r * 0.3, 0, Math.PI * 2, true)
+  ctx.fill('evenodd')
+  ctx.lineWidth = Math.max(3, r * 0.04)
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 0.6, 0, Math.PI * 2)
+  ctx.stroke()
 }
 
 /** draws a graphic behind the text; everything is translucent so the text stays readable */
@@ -193,6 +249,155 @@ function drawDecor(ctx: CanvasRenderingContext2D, w: number, h: number, decor: D
         ctx.beginPath()
         ctx.arc(cx + sx * 22, cy + sy * 22, 6, 0, Math.PI * 2)
         ctx.fill()
+      }
+      break
+    }
+    case 'hearts': {
+      for (let i = 0; i < 20; i++) {
+        ctx.globalAlpha = 0.12 + rnd() * 0.25
+        heart(ctx, rnd() * w, rnd() * h, 22 + rnd() * 60, (rnd() - 0.5) * 0.9)
+      }
+      break
+    }
+    case 'gears': {
+      ctx.globalAlpha = 0.24
+      gear(ctx, w * 0.04, h * 0.06, 190, 14, 0.2)
+      gear(ctx, w * 0.2, h * 0.02, 90, 9, 0.5)
+      gear(ctx, w * 0.96, h * 0.95, 220, 16, 0.1)
+      gear(ctx, w * 0.78, h * 1.0, 100, 10, 0.4)
+      gear(ctx, w * 0.97, h * 0.1, 110, 10, 0.3)
+      gear(ctx, w * 0.03, h * 0.92, 120, 11, 0.6)
+      break
+    }
+    case 'confetti': {
+      const palette = ['#ff5a5f', '#ffb400', '#00a699', '#3b82f6', '#a855f7', '#ffffff', '#ff4d94']
+      for (let i = 0; i < 90; i++) {
+        const x = rnd() * w
+        const y = rnd() * h
+        const c = palette[Math.floor(rnd() * palette.length)]!
+        const size = 10 + rnd() * 20
+        const rot = rnd() * Math.PI
+        const shape = rnd()
+        // the middle of the picture, where the text is, stays mostly clear
+        if (Math.abs(x - w / 2) < w * 0.36 && Math.abs(y - h / 2) < h * 0.3 && rnd() < 0.85) continue
+        ctx.globalAlpha = 0.75
+        ctx.fillStyle = c
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(rot)
+        if (shape < 0.4) ctx.fillRect(-size / 2, -size / 4, size, size / 2)
+        else if (shape < 0.7) {
+          ctx.beginPath()
+          ctx.arc(0, 0, size / 3, 0, Math.PI * 2)
+          ctx.fill()
+        } else {
+          ctx.lineWidth = 5
+          ctx.strokeStyle = c
+          ctx.beginPath()
+          ctx.moveTo(-size / 2, 0)
+          ctx.quadraticCurveTo(0, -size / 2, size / 2, 0)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
+      break
+    }
+    case 'rays': {
+      const ox = w / 2
+      const oy = h * 0.18
+      const n = 24
+      const far = Math.max(w, h) * 1.6
+      ctx.globalAlpha = 0.13
+      for (let i = 0; i < n; i += 2) {
+        const a0 = (i / n) * Math.PI * 2
+        const a1 = ((i + 1) / n) * Math.PI * 2
+        ctx.beginPath()
+        ctx.moveTo(ox, oy)
+        ctx.lineTo(ox + Math.cos(a0) * far, oy + Math.sin(a0) * far)
+        ctx.lineTo(ox + Math.cos(a1) * far, oy + Math.sin(a1) * far)
+        ctx.closePath()
+        ctx.fill()
+      }
+      break
+    }
+    case 'mountains': {
+      for (let layer = 0; layer < 3; layer++) {
+        ctx.globalAlpha = 0.22 + layer * 0.2
+        const base = h - layer * 40
+        const top = 150 + (2 - layer) * 110
+        ctx.beginPath()
+        ctx.moveTo(0, h)
+        let x = 0
+        let up = rnd() < 0.5
+        ctx.lineTo(0, base - top * (0.3 + rnd() * 0.4))
+        while (x < w) {
+          x += 70 + rnd() * 110
+          const y = base - (up ? top * (0.6 + rnd() * 0.4) : top * (0.15 + rnd() * 0.3))
+          ctx.lineTo(Math.min(x, w), y)
+          up = !up
+        }
+        ctx.lineTo(w, h)
+        ctx.closePath()
+        ctx.fill()
+      }
+      break
+    }
+    case 'aurora': {
+      const blobs: [number, number, number, string][] = [
+        [0.12, 0.12, 560, '#ff9ff3'],
+        [0.88, 0.22, 520, '#74b9ff'],
+        [0.25, 0.88, 600, '#a29bfe'],
+        [0.92, 0.92, 520, '#ffeaa7'],
+        [0.55, 0.5, 420, '#55efc4'],
+      ]
+      for (const [fx, fy, r, c] of blobs) {
+        const g = ctx.createRadialGradient(fx * w, fy * h, 0, fx * w, fy * h, r)
+        g.addColorStop(0, `${c}aa`)
+        g.addColorStop(1, `${c}00`)
+        ctx.globalAlpha = 0.65
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, w, h)
+      }
+      break
+    }
+    case 'lines': {
+      ctx.globalAlpha = 0.55
+      ctx.lineWidth = 2
+      for (let y = 150; y < h - 40; y += 64) {
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        ctx.lineTo(w, y)
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 0.45
+      ctx.strokeStyle = '#e2574c'
+      ctx.beginPath()
+      const mx = rtl ? w - 70 : 70
+      ctx.moveTo(mx, 0)
+      ctx.lineTo(mx, h)
+      ctx.stroke()
+      break
+    }
+    case 'snow': {
+      for (let i = 0; i < 70; i++) {
+        ctx.globalAlpha = 0.25 + rnd() * 0.6
+        ctx.beginPath()
+        ctx.arc(rnd() * w, rnd() * h, 3 + rnd() * 9, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.lineWidth = 3
+      for (let i = 0; i < 6; i++) {
+        const cx = rnd() * w
+        const cy = rnd() * h
+        const r = 28 + rnd() * 30
+        ctx.globalAlpha = 0.4
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2
+          ctx.beginPath()
+          ctx.moveTo(cx, cy)
+          ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+          ctx.stroke()
+        }
       }
       break
     }

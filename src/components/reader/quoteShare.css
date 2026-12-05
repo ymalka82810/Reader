@@ -12,3 +12,5 @@
 .quote-share input[type="color"] { width: 44px; height: 44px; padding: 3px; cursor: pointer; }
 .quote-share select { font: inherit; padding: .5rem .7rem; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--bg); color: inherit; }
 .quote-share .seg button { padding-inline: .4rem; }
+.quote-share .quote-group { display: flex; flex-direction: column; gap: .3rem; }
+.quote-share .quote-group-name { font-size: .8em; color: var(--fg-muted); }

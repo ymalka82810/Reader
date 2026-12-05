@@ -3,12 +3,14 @@ import { download } from '../../lib/download'
 import { nativeImageOut, saveToGallery, shareNativeImage } from '../../lib/imageOut'
 import { DECORS, renderQuoteImage, type CreditAlign, type CreditPlace } from '../../lib/quoteImage'
 import {
+  GROUPS,
   loadStyle,
   PRESETS,
   saveStyle,
   SIZE_SCALE,
   styleColors,
   styleDecor,
+  styleFont,
   swatchBackground,
   type QuoteSize,
   type QuoteStyle,
@@ -73,7 +75,7 @@ export function QuoteShareDialog({
   const credit = pref.mode === 'book' ? bookName : speaker
   const look = styleColors(style, colors)
   const { decor, accent } = styleDecor(style)
-  const font = style.font || fontFamily
+  const font = styleFont(style, fontFamily)
   const [blob, setBlob] = useState<Blob | null>(null)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -204,41 +206,50 @@ export function QuoteShareDialog({
         <div className="quote-design">
           <div className="quote-field">
             <span>{t('quote.background')}</span>
-            <div className="quote-swatches" role="group" aria-label={t('quote.background')}>
-              <button
-                className={`swatch${style.preset === 'theme' ? ' on' : ''}`}
-                style={{ background: colors.bg, color: colors.fg }}
-                aria-label={t('quote.bg.theme')}
-                aria-pressed={style.preset === 'theme'}
-                title={t('quote.bg.theme')}
-                onClick={() => restyle({ preset: 'theme' })}
-              >
-                A
-              </button>
-              {PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  className={`swatch${style.preset === p.id ? ' on' : ''}`}
-                  style={{ background: swatchBackground(p), color: p.fg }}
-                  aria-label={t(`quote.bg.${p.id}` as MessageKey)}
-                  aria-pressed={style.preset === p.id}
-                  title={t(`quote.bg.${p.id}` as MessageKey)}
-                  onClick={() => restyle({ preset: p.id })}
-                >
-                  A
-                </button>
-              ))}
-              <button
-                className={`swatch custom${style.preset === 'custom' ? ' on' : ''}`}
-                style={{ background: style.custom.bg, color: style.custom.fg }}
-                aria-label={t('quote.bg.custom')}
-                aria-pressed={style.preset === 'custom'}
-                title={t('quote.bg.custom')}
-                onClick={() => restyle({ preset: 'custom' })}
-              >
-                +
-              </button>
-            </div>
+            {GROUPS.map((g) => (
+              <div key={g} className="quote-group">
+                <span className="quote-group-name">{t(`quote.group.${g}` as MessageKey)}</span>
+                <div className="quote-swatches" role="group" aria-label={t(`quote.group.${g}` as MessageKey)}>
+                  {g === 'basic' && (
+                    <button
+                      className={`swatch${style.preset === 'theme' ? ' on' : ''}`}
+                      style={{ background: colors.bg, color: colors.fg }}
+                      aria-label={t('quote.bg.theme')}
+                      aria-pressed={style.preset === 'theme'}
+                      title={t('quote.bg.theme')}
+                      onClick={() => restyle({ preset: 'theme' })}
+                    >
+                      A
+                    </button>
+                  )}
+                  {PRESETS.filter((p) => p.group === g).map((p) => (
+                    <button
+                      key={p.id}
+                      className={`swatch${style.preset === p.id ? ' on' : ''}`}
+                      style={{ background: swatchBackground(p), color: p.fg }}
+                      aria-label={t(`quote.bg.${p.id}` as MessageKey)}
+                      aria-pressed={style.preset === p.id}
+                      title={t(`quote.bg.${p.id}` as MessageKey)}
+                      onClick={() => restyle({ preset: p.id })}
+                    >
+                      A
+                    </button>
+                  ))}
+                  {g === 'basic' && (
+                    <button
+                      className={`swatch custom${style.preset === 'custom' ? ' on' : ''}`}
+                      style={{ background: style.custom.bg, color: style.custom.fg }}
+                      aria-label={t('quote.bg.custom')}
+                      aria-pressed={style.preset === 'custom'}
+                      title={t('quote.bg.custom')}
+                      onClick={() => restyle({ preset: 'custom' })}
+                    >
+                      +
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
           {style.preset === 'custom' && (
             <div className="quote-colors">
