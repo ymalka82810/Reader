@@ -774,6 +774,73 @@ public class DeviceBooksPlugin extends Plugin {
         }
     }
 
+    /** Puts an image staged by shareStage into the phone's gallery (Pictures/Reader), so every gallery app shows it.
+     *  saveImage({path}) -> {name}; rejects with "save" (the file is not a staged one, or writing failed) or "permission"
+     *  (Android 9 and older, without storage access). Android 10+ needs no permission for the app's own pictures. */
+    @PluginMethod
+    public void saveImage(PluginCall call) {
+        try {
+            File src = new File(call.getString("path", ""));
+            if (!inside(src, shareDir()) || !src.isFile()) {
+                call.reject("save");
+                return;
+            }
+            String name = cleanName(src.getName());
+            if (name.isEmpty()) {
+                call.reject("save");
+                return;
+            }
+            JSObject ret = new JSObject();
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentResolver cr = getContext().getContentResolver();
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Reader");
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                Uri uri = cr.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) {
+                    call.reject("save");
+                    return;
+                }
+                try (java.io.OutputStream out = cr.openOutputStream(uri); java.io.InputStream in = new java.io.FileInputStream(src)) {
+                    if (out == null) throw new java.io.IOException("no stream");
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                } catch (Exception e) {
+                    try {
+                        cr.delete(uri, null, null);
+                    } catch (Exception ignored) {
+                    }
+                    throw e;
+                }
+                v.clear();
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(uri, v, null, null);
+            } else {
+                if (!hasAccess()) {
+                    call.reject("permission");
+                    return;
+                }
+                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Reader");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                File dest = freeFile(dir, name, null);
+                try (java.io.OutputStream out = new FileOutputStream(dest); java.io.InputStream in = new java.io.FileInputStream(src)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                MediaScannerConnection.scanFile(getContext(), new String[] { dest.getAbsolutePath() }, new String[] { "image/png" }, null);
+            }
+            ret.put("name", name);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("save", e);
+        }
+    }
+
     private static void clearDir(File dir) {
         File[] old = dir.listFiles();
         if (old == null) return;
@@ -796,6 +863,7 @@ public class DeviceBooksPlugin extends Plugin {
                 case "pdf": t = "application/pdf"; break;
                 case "docx": t = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"; break;
                 case "txt": t = "text/plain"; break;
+                case "png": t = "image/png"; break;
                 case "html": case "htm": t = "text/html"; break;
                 case "mobi": t = "application/x-mobipocket-ebook"; break;
                 case "fb2": t = "application/x-fictionbook+xml"; break;
