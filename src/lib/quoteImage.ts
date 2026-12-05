@@ -43,6 +43,10 @@ export type CreditPlace = 'top' | 'bottom'
 /** which side of the image the credit line sits on: the physical right or left, the middle, or the side the text starts on */
 export type CreditAlign = 'auto' | 'right' | 'center' | 'left'
 
+/** a graphic drawn behind the text, in the theme's accent colour */
+export type Decor = 'none' | 'frame' | 'quotemark' | 'dots' | 'stripes' | 'circles' | 'waves' | 'corners' | 'stars'
+export const DECORS: Decor[] = ['none', 'frame', 'quotemark', 'dots', 'stripes', 'circles', 'waves', 'corners', 'stars']
+
 export interface QuoteImageOptions {
   /** the quoted passage, without quotation marks: they are added here */
   text: string
@@ -54,6 +58,9 @@ export interface QuoteImageOptions {
   fontFamily: string
   /** text size multiplier, 1 = the default size for the passage's length */
   scale?: number
+  decor?: Decor
+  /** the colour of the decor; the text colour when missing */
+  accent?: string
   creditPlace?: CreditPlace
   creditAlign?: CreditAlign
 }
@@ -65,6 +72,141 @@ export function creditAnchor(align: CreditAlign, rtl: boolean): { x: number; tex
   return side === 'right' ? { x: WIDTH - PAD, textAlign: 'right' } : { x: PAD, textAlign: 'left' }
 }
 
+/** a small repeatable pseudo-random sequence: the same image size always gets the same scatter */
+function seeded(seed: number) {
+  let x = seed || 1
+  return () => {
+    x = (x * 16807) % 2147483647
+    return x / 2147483647
+  }
+}
+
+const sparkle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) => {
+  ctx.beginPath()
+  ctx.moveTo(cx, cy - r)
+  ctx.quadraticCurveTo(cx, cy, cx + r, cy)
+  ctx.quadraticCurveTo(cx, cy, cx, cy + r)
+  ctx.quadraticCurveTo(cx, cy, cx - r, cy)
+  ctx.quadraticCurveTo(cx, cy, cx, cy - r)
+  ctx.fill()
+}
+
+/** draws a graphic behind the text; everything is translucent so the text stays readable */
+function drawDecor(ctx: CanvasRenderingContext2D, w: number, h: number, decor: Decor, color: string, rtl: boolean) {
+  if (decor === 'none') return
+  ctx.save()
+  ctx.fillStyle = color
+  ctx.strokeStyle = color
+  ctx.lineCap = 'round'
+  const rnd = seeded(Math.round(h) + 7)
+  switch (decor) {
+    case 'frame': {
+      ctx.globalAlpha = 0.75
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      // older WebViews have no roundRect: a square frame then
+      if (ctx.roundRect) ctx.roundRect(36, 36, w - 72, h - 72, 28)
+      else ctx.rect(36, 36, w - 72, h - 72)
+      ctx.stroke()
+      ctx.globalAlpha = 0.4
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      if (ctx.roundRect) ctx.roundRect(58, 58, w - 116, h - 116, 18)
+      else ctx.rect(58, 58, w - 116, h - 116)
+      ctx.stroke()
+      break
+    }
+    case 'quotemark': {
+      ctx.globalAlpha = 0.16
+      ctx.font = '640px Georgia, "Times New Roman", serif'
+      ctx.textBaseline = 'alphabetic'
+      ctx.direction = 'ltr'
+      ctx.textAlign = rtl ? 'right' : 'left'
+      ctx.fillText('\u201C', rtl ? w - 40 : 40, 430)
+      break
+    }
+    case 'dots': {
+      ctx.globalAlpha = 0.14
+      for (let y = 48; y < h; y += 54) for (let x = 48 + ((y / 54) % 2) * 27; x < w; x += 54) {
+        ctx.beginPath()
+        ctx.arc(x, y, 5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      break
+    }
+    case 'stripes': {
+      ctx.globalAlpha = 0.1
+      ctx.lineWidth = 14
+      for (let d = -h; d < w; d += 64) {
+        ctx.beginPath()
+        ctx.moveTo(d, h)
+        ctx.lineTo(d + h, 0)
+        ctx.stroke()
+      }
+      break
+    }
+    case 'circles': {
+      const spots: [number, number, number, number][] = [
+        [0.08, 0.1, 230, 0.2],
+        [0.95, 0.22, 160, 0.14],
+        [0.82, 0.9, 280, 0.18],
+        [0.06, 0.78, 150, 0.14],
+        [0.5, 0.5, 90, 0.07],
+      ]
+      for (const [fx, fy, r, a] of spots) {
+        ctx.globalAlpha = a
+        ctx.beginPath()
+        ctx.arc(fx * w, fy * h, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      break
+    }
+    case 'waves': {
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.14 + i * 0.07
+        const base = h - 150 + i * 60
+        ctx.beginPath()
+        ctx.moveTo(0, h)
+        for (let x = 0; x <= w; x += 12) ctx.lineTo(x, base + Math.sin((x / w) * Math.PI * 2 * 1.5 + i * 1.3) * 34)
+        ctx.lineTo(w, h)
+        ctx.closePath()
+        ctx.fill()
+      }
+      break
+    }
+    case 'corners': {
+      ctx.globalAlpha = 0.85
+      ctx.lineWidth = 6
+      const m = 48
+      const len = 120
+      for (const [cx, cy, sx, sy] of [
+        [m, m, 1, 1],
+        [w - m, m, -1, 1],
+        [m, h - m, 1, -1],
+        [w - m, h - m, -1, -1],
+      ] as const) {
+        ctx.beginPath()
+        ctx.moveTo(cx, cy + sy * len)
+        ctx.lineTo(cx, cy)
+        ctx.lineTo(cx + sx * len, cy)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(cx + sx * 22, cy + sy * 22, 6, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      break
+    }
+    case 'stars': {
+      for (let i = 0; i < 26; i++) {
+        ctx.globalAlpha = 0.18 + rnd() * 0.5
+        sparkle(ctx, rnd() * w, rnd() * h, 8 + rnd() * 22)
+      }
+      break
+    }
+  }
+  ctx.restore()
+}
+
 /** draws the quote, in quotation marks, with its credit line above or below it, and returns it as a PNG */
 export async function renderQuoteImage({
   text,
@@ -72,6 +214,8 @@ export async function renderQuoteImage({
   colors,
   fontFamily,
   scale = 1,
+  decor = 'none',
+  accent,
   creditPlace = 'bottom',
   creditAlign = 'auto',
 }: QuoteImageOptions): Promise<Blob> {
@@ -109,6 +253,7 @@ export async function renderQuoteImage({
     ctx.fillStyle = g
   } else ctx.fillStyle = colors.bg
   ctx.fillRect(0, 0, WIDTH, height)
+  drawDecor(ctx, WIDTH, height, decor, accent ?? colors.fg, rtl)
   ctx.fillStyle = colors.fg
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = rtl ? 'right' : 'left'

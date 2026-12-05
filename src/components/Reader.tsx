@@ -417,14 +417,15 @@ export default function Reader({
       ?.writeText(text)
       .then(() => flash(t('reader.copied')))
       .catch(() => flash(t('reader.copyFailed')))
-    setSelection(null)
+    clearSelection()
   }
 
   const shareSelection = () => {
     const text = selectionRef.current?.text
     if (!text) return
     openQuote(text)
-    setSelection(null)
+    // the highlight must leave the page too, or the next selection grows from it and carries the old text along
+    clearSelection()
   }
 
   const toggleBookmark = () => {

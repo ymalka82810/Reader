@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { creditAnchor, wrapLines } from './quoteImage'
-import { DEFAULT_STYLE, parseStyle, styleColors } from './quoteStyle'
+import { DEFAULT_STYLE, parseStyle, styleColors, styleDecor } from './quoteStyle'
 
 const measure = (s: string) => s.length
 
@@ -40,6 +40,13 @@ describe('quote style', () => {
   it('keeps valid choices', () => {
     const s = parseStyle({ preset: 'ocean', size: 'large', place: 'top', align: 'center', font: 'sans', custom: { bg: '#112233', fg: '#abcdef' } })
     expect(s).toMatchObject({ preset: 'ocean', size: 'large', place: 'top', align: 'center', font: 'sans', custom: { bg: '#112233', fg: '#abcdef' } })
+  })
+
+  it('uses the graphic of the theme unless another one is picked', () => {
+    expect(styleDecor({ ...DEFAULT_STYLE, preset: 'gold' })).toEqual({ decor: 'corners', accent: '#d4af37' })
+    expect(styleDecor({ ...DEFAULT_STYLE, preset: 'gold', decor: 'stars' }).decor).toBe('stars')
+    expect(styleDecor(DEFAULT_STYLE).decor).toBe('none')
+    expect(parseStyle({ decor: 'nope' }).decor).toBe('auto')
   })
 
   it('picks the colours of the theme, a preset or the custom pair', () => {
