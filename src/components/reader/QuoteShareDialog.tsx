@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { download } from '../../lib/download'
 import { nativeImageOut, saveToGallery, shareNativeImage } from '../../lib/imageOut'
-import { renderQuoteImage, type CreditAlign, type CreditPlace } from '../../lib/quoteImage'
+import { DECORS, renderQuoteImage, type CreditAlign, type CreditPlace } from '../../lib/quoteImage'
 import {
   loadStyle,
   PRESETS,
   saveStyle,
   SIZE_SCALE,
   styleColors,
+  styleDecor,
   swatchBackground,
   type QuoteSize,
   type QuoteStyle,
@@ -22,15 +23,15 @@ const PREF_KEY = 'reader:quoteCredit'
 type Mode = 'book' | 'speaker'
 interface Pref {
   mode: Mode
-  speaker: string
 }
 
+/** only the choice of book or speaker is remembered: every quote starts with the book's title or an empty speaker */
 function loadPref(): Pref {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') as Partial<Pref>
-    return { mode: p.mode === 'speaker' ? 'speaker' : 'book', speaker: typeof p.speaker === 'string' ? p.speaker : '' }
+    return { mode: p.mode === 'speaker' ? 'speaker' : 'book' }
   } catch {
-    return { mode: 'book', speaker: '' }
+    return { mode: 'book' }
   }
 }
 
@@ -68,8 +69,10 @@ export function QuoteShareDialog({
   const [style, setStyle] = useState(loadStyle)
   const [designing, setDesigning] = useState(false)
   const [bookName, setBookName] = useState(title)
-  const credit = pref.mode === 'book' ? bookName : pref.speaker
+  const [speaker, setSpeaker] = useState('')
+  const credit = pref.mode === 'book' ? bookName : speaker
   const look = styleColors(style, colors)
+  const { decor, accent } = styleDecor(style)
   const font = style.font || fontFamily
   const [blob, setBlob] = useState<Blob | null>(null)
   const [url, setUrl] = useState('')
@@ -85,6 +88,8 @@ export function QuoteShareDialog({
       colors: { bg: look.bg, bg2: look.bg2, fg: look.fg },
       fontFamily: font,
       scale: SIZE_SCALE[style.size],
+      decor,
+      accent,
       creditPlace: style.place,
       creditAlign: style.align,
     })
@@ -102,7 +107,7 @@ export function QuoteShareDialog({
     return () => {
       stale = true
     }
-  }, [text, credit, look.bg, look.bg2, look.fg, font, style.size, style.place, style.align, flash])
+  }, [text, credit, look.bg, look.bg2, look.fg, decor, accent, font, style.size, style.place, style.align, flash])
   useEffect(() => () => {
     if (lastUrl.current) URL.revokeObjectURL(lastUrl.current)
   }, [])
@@ -119,7 +124,7 @@ export function QuoteShareDialog({
       saveStyle(next)
       return next
     })
-  const edit = (v: string) => (pref.mode === 'book' ? setBookName(v) : update({ speaker: v }))
+  const edit = (v: string) => (pref.mode === 'book' ? setBookName(v) : setSpeaker(v))
 
   /** the Android app: straight into the gallery (the WebView cannot download a file) */
   const saveGallery = async () => {
@@ -254,6 +259,17 @@ export function QuoteShareDialog({
               {Object.entries(FONTS).map(([k, f]) => (
                 <option key={k} value={k}>
                   {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="quote-field">
+            <span>{t('quote.decor')}</span>
+            <select value={style.decor} onChange={(e) => restyle({ decor: e.target.value as QuoteStyle['decor'] })}>
+              <option value="auto">{t('quote.decor.auto')}</option>
+              {DECORS.map((d) => (
+                <option key={d} value={d}>
+                  {t(`quote.decor.${d}` as MessageKey)}
                 </option>
               ))}
             </select>
