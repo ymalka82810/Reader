@@ -22,6 +22,7 @@ import { mergeAllAuthorSpellings } from '../../lib/authorMerge'
 import { useConfirm } from '../../hooks/useConfirm'
 import { ConfirmDialog } from '../library/Dialogs'
 import { Row, Section, Toggle } from './parts'
+import { useKeepAlive } from '../../hooks/useKeepAlive'
 
 /** Android app: the books already on the phone — access, automatic scan, the folders looked through */
 export function DevicePage({ settings, set, busy, onScan }: { settings: Settings; set: SetSetting; busy: boolean; onScan: (retry?: boolean) => void }) {
@@ -32,6 +33,8 @@ export function DevicePage({ settings, set, busy, onScan }: { settings: Settings
   const [placingBusy, setPlacingBusy] = useState(false)
   const [dupes, setDupes] = useState<DuplicateGroup[]>()
   const [dupesBusy, setDupesBusy] = useState(false)
+  // organising every book into the phone's folder, or going over the phone's files, goes on when the app leaves the screen
+  useKeepAlive((placingBusy || dupesBusy) && (placing || true))
   const stopLooking = useRef<AbortController>(undefined)
   const [overview, setOverview] = useState<{ data: PhoneOverview; pending: number; groups: DuplicateGroup[] }>()
   const { pending: confirmAsk, confirm } = useConfirm()

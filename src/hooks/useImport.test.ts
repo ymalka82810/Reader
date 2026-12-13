@@ -40,11 +40,13 @@ beforeEach(() => {
 })
 
 describe('useImport', () => {
-  it('imports each file, refreshing after every one, and ends idle', async () => {
+  it('imports each file, refreshing the library now and then and at the end, and ends idle', async () => {
     const { result, refresh, setError } = setup()
     await act(() => result.current.addFiles([file('a.epub'), file('b.epub')]))
     expect(importFile).toHaveBeenCalledTimes(2)
-    expect(refresh).toHaveBeenCalledTimes(3) // once per file and a final one
+    // not once per file (that redrew the whole library after every book): at most once in a while, and at the end
+    expect(refresh.mock.calls.length).toBeGreaterThanOrEqual(1)
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(2)
     expect(result.current.running).toBe(false)
     expect(result.current.message).toBeUndefined()
     expect(setError).toHaveBeenLastCalledWith(undefined)

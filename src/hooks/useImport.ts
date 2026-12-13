@@ -223,6 +223,24 @@ function identifyAround(ids: string[]) {
   })
 }
 
+/**
+ * Shows the books added so far, at most once in a while: refreshing the library after every book of a long batch read
+ * the whole library and redrew every cover each time, which froze the screen and made it jump. The end of the run
+ * refreshes at once anyway.
+ */
+const REFRESH_EVERY_MS = 2500
+let refreshTimer: ReturnType<typeof setTimeout> | undefined
+let lastRefresh = 0
+function refreshSoon() {
+  if (refreshTimer) return
+  const wait = Math.max(0, lastRefresh + REFRESH_EVERY_MS - Date.now())
+  refreshTimer = setTimeout(() => {
+    refreshTimer = undefined
+    lastRefresh = Date.now()
+    void handlers?.refresh()
+  }, wait)
+}
+
 /** stops the queue: the book in progress is dropped without a trace, the ones already added stay, the rest are not read */
 function cancel() {
   if (current) setState({ message: t('import.cancelling'), batch: undefined, queue: [] }) // shown at once, before the work behind it winds down
@@ -329,7 +347,7 @@ async function work(run: Run) {
       await placeNewBook(rec.id) // into the phone's books folder, in the sub-folder of its library folder
       added.push(rec.id)
       forgetCrashed(guard) // added by hand after it once closed the app: it went through this time
-      await handlers?.refresh() // show each book as soon as it's done
+      refreshSoon() // the new book shows up soon, without redrawing the whole library after every single book
     } catch (e) {
       if (signal.aborted) break // the whole queue was cancelled: not a failure, and not worth reporting per file
       // only this book was cancelled: nothing to report, on to the next
@@ -416,6 +434,9 @@ async function work(run: Run) {
     else pendingError = error
   }
   if (cancelled) handlers?.showToast?.(t('import.cancelled'))
+  clearTimeout(refreshTimer)
+  refreshTimer = undefined
+  lastRefresh = Date.now()
   await handlers?.refresh()
 }
 
