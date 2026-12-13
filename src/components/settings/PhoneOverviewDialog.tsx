@@ -3,6 +3,7 @@ import { Dialog } from '../Dialog'
 import { t } from '../../i18n'
 import { formatBytes } from '../../lib/storage'
 import type { PhoneOverview } from '../../lib/phoneOverview'
+import { useKeepAlive } from '../../hooks/useKeepAlive'
 
 /** What the scanned folders hold (lib/phoneOverview), with the two things that can be done about it from here: file the converted
  *  copies still waiting in Download, and clean up the books that are there more than once (the cleanup's own dialog opens). */
@@ -22,6 +23,7 @@ export function PhoneOverviewDialog({
 }) {
   const [waiting, setWaiting] = useState(pending)
   const [busy, setBusy] = useState(false)
+  useKeepAlive(busy)
   const [note, setNote] = useState('')
 
   const file = async () => {

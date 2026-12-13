@@ -145,16 +145,38 @@ export async function syncBackgroundScan(s: Pick<Settings, 'deviceBackgroundScan
 }
 
 /**
- * While the import queue runs, holds the app alive when it is not on the screen (a foreground service with an ongoing
- * notification). Resolves true when the service started, so the queue knows it need not pause when the app is hidden.
+ * Holds the app alive while it is not on the screen (a foreground service with an ongoing notification and a partial
+ * wake lock), for as long as some long piece of work needs it: the import queue, the identification, a conversion,
+ * a download or share, a backup, the phone's file manager. Each piece of work holds it under its own name, and the
+ * service stops only when the last one lets go, so the end of the import queue does not leave the identification
+ * that follows it (or a download running meanwhile) unprotected. The stop waits a moment, so work that hands over
+ * to the next (queue → identification) never drops the service in between: Android allows starting it again only
+ * while the app is on the screen. Resolves true when the service runs, so the work knows it need not pause when the
+ * app is hidden.
  */
-export async function startImportService(title: string, text: string): Promise<boolean> {
-  if (!deviceBooksSupported()) return false
-  try {
-    return (await call<{ started: boolean }>('startImportService', { title, text })).started
-  } catch {
-    return false
+const holders = new Set<string>()
+let service: Promise<boolean> | undefined
+let stopTimer: ReturnType<typeof setTimeout> | undefined
+const STOP_GRACE_MS = 3000
+
+export function startImportService(title: string, text: string, holder = 'import'): Promise<boolean> {
+  if (!deviceBooksSupported()) return Promise.resolve(false)
+  holders.add(holder)
+  clearTimeout(stopTimer)
+  stopTimer = undefined
+  if (service) {
+    // already held by other work: the notification now tells about the newest one
+    void service.then((ok) => ok && updateImportService(title, text, 0, 0))
+    return service
   }
+  const p: Promise<boolean> = call<{ started: boolean }>('startImportService', { title, text }).then(
+    (r) => r.started,
+    () => false,
+  )
+  service = p
+  // refused (e.g. the app was not in front): the next piece of work may try again
+  void p.then((ok) => !ok && service === p && (service = undefined))
+  return p
 }
 
 /** the ongoing notification's texts and progress bar (total 0 or 1: no bar) */
@@ -163,8 +185,23 @@ export function updateImportService(title: string, text: string, done: number, t
   void call('updateImportService', { title, text, done, total }).catch(() => {})
 }
 
-/** the queue is finished or cancelled */
-export function stopImportService(): void {
+/** this piece of work is finished or cancelled; the service stops once nothing else holds it */
+export function stopImportService(holder = 'import'): void {
   if (!deviceBooksSupported()) return
-  void call('stopImportService').catch(() => {})
+  holders.delete(holder)
+  if (holders.size || stopTimer) return
+  stopTimer = setTimeout(() => {
+    stopTimer = undefined
+    if (holders.size) return
+    service = undefined
+    void call('stopImportService').catch(() => {})
+  }, STOP_GRACE_MS)
+}
+
+/** for tests: forgets every holder and a pending stop */
+export function resetImportServiceForTests(): void {
+  holders.clear()
+  clearTimeout(stopTimer)
+  stopTimer = undefined
+  service = undefined
 }

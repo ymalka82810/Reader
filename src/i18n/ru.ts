@@ -543,6 +543,7 @@ export const ru: Record<keyof typeof he, Message> = {
   'import.pdfLarge': 'Этот PDF больше 20 МБ: он сохраняется как есть, без преобразования.',
   'import.cancelling': 'Отмена…',
   'import.bgTitle': 'Добавление книг в библиотеку',
+  'bg.working': 'Читалка работает в фоне',
   'import.bgAsk': 'Ожидается ваш ответ о повторяющихся книгах. Нажмите, чтобы открыть приложение',
   'import.reading': 'Чтение книги…',
   'import.cancel': 'Отменить добавление',

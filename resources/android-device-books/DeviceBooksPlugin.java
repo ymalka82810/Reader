@@ -82,7 +82,8 @@ import org.json.JSONObject;
  *     notificationStatus() / requestNotifications() -> {granted}: Android 13+ asks for the notification permission
  *     consumeNotificationTap() -> {tapped}: true once after the app was opened from the "new books" notification
  *     startImportService({title, text}) -> {started}: holds the app alive (foreground service, ongoing notification,
- *       partial wake lock) while the import queue runs with the app not on the screen
+ *       partial wake lock) while long work (import queue, identification, conversion, download, backup...) runs with
+ *       the app not on the screen; the web side counts the pieces of work and stops it after the last one
  *     updateImportService({title, text, done, total}) -> {}: the notification's texts and progress bar
  *     stopImportService() -> {}: the queue is finished or cancelled
  *     shareStage({name, data, reset?}) / shareStage({path, data}) -> {path, name}: stages a file to share in the app's cache
@@ -184,7 +185,7 @@ public class DeviceBooksPlugin extends Plugin {
         keepWebViewRunning();
     }
 
-    /** an import queue is running under ImportKeepAliveService */
+    /** long work (import queue, identification, conversion...) is running under ImportKeepAliveService */
     private static volatile boolean importing = false;
 
     /**
@@ -1021,6 +1022,15 @@ public class DeviceBooksPlugin extends Plugin {
     public void stopImportService(PluginCall call) {
         importing = false;
         ImportKeepAliveService.stop(getContext());
+        // the work ended with the app still not on the screen: the WebView was told it is visible (keepWebViewRunning),
+        // so tell it the truth again, or the page would keep drawing for nobody until the user came back
+        if (!foreground && getBridge() != null && getBridge().getWebView() != null) {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (!foreground && !importing && getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().dispatchWindowVisibilityChanged(View.GONE);
+                }
+            });
+        }
         call.resolve();
     }
 

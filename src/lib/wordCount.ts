@@ -6,8 +6,25 @@ export const countWords = (text: string) => text.match(/[\p{L}\p{N}]+/gu)?.lengt
 export const wordsOfExtracted = (x: { chapters: { paras: string[] }[] }) =>
   x.chapters.reduce((n, c) => n + c.paras.reduce((m, p) => m + countWords(p), 0), 0)
 
-/** lets the page draw and handle a tap between two heavy steps of a long conversion */
-export const tick = () => new Promise<void>((r) => setTimeout(r, 0))
+/**
+ * lets the page draw and handle a tap between two heavy steps of a long conversion. Not setTimeout: in a page that is
+ * not on the screen Chromium makes every setTimeout wait at least a second (and after five minutes, a minute), so a
+ * conversion of a few hundred pages crawled for hours with the app in the background. A message on a MessageChannel
+ * is not slowed down, and still lets the page handle what is waiting between two steps.
+ */
+export const tick = () =>
+  new Promise<void>((r) => {
+    if (typeof MessageChannel === 'undefined') {
+      setTimeout(r, 0)
+      return
+    }
+    const ch = new MessageChannel()
+    ch.port1.onmessage = () => {
+      ch.port1.close()
+      r()
+    }
+    ch.port2.postMessage(null)
+  })
 
 interface Countable {
   sections?: { linear?: string; createDocument?: () => Document | Promise<Document> }[]

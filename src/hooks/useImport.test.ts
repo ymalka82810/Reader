@@ -364,7 +364,6 @@ describe('useImport', () => {
       await done
     })
     expect(importFile).toHaveBeenCalledTimes(1)
-    expect(service.stopImportService).not.toHaveBeenCalled()
     hidden.mockRestore()
   })
 

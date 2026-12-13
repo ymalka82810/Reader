@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
-import { countWords, wordsOfBook, wordsOfExtracted } from './wordCount'
+import { describe, expect, it, vi } from 'vitest'
+import { countWords, tick, wordsOfBook, wordsOfExtracted } from './wordCount'
 
 describe('word count', () => {
   it('counts Hebrew, Latin and numbers', () => {
@@ -30,5 +30,14 @@ describe('wordsOfExtracted', () => {
   })
   it('is zero for no chapters', () => {
     expect(wordsOfExtracted({ chapters: [] })).toBe(0)
+  })
+})
+
+describe('tick', () => {
+  it('yields without a timer, so a page in the background is not slowed down', async () => {
+    const timer = vi.spyOn(globalThis, 'setTimeout')
+    await tick()
+    expect(timer).not.toHaveBeenCalled()
+    timer.mockRestore()
   })
 })
