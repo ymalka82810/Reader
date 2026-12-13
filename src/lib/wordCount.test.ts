@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { countWords, tick, wordsOfBook, wordsOfExtracted } from './wordCount'
+import { breathe, countWords, tick, wordsOfBook, wordsOfExtracted } from './wordCount'
 
 describe('word count', () => {
   it('counts Hebrew, Latin and numbers', () => {
@@ -34,10 +34,39 @@ describe('wordsOfExtracted', () => {
 })
 
 describe('tick', () => {
-  it('yields without a timer, so a page in the background is not slowed down', async () => {
+  it('yields without a timer while the page is hidden, so a page in the background is not slowed down', async () => {
+    const vis = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     const timer = vi.spyOn(globalThis, 'setTimeout')
     await tick()
     expect(timer).not.toHaveBeenCalled()
     timer.mockRestore()
+    vis.mockRestore()
+  })
+  it('yields with a timer on the screen, so the page gets a gap to draw and take a tap', async () => {
+    const vis = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const timer = vi.spyOn(globalThis, 'setTimeout')
+    await tick()
+    expect(timer).toHaveBeenCalled()
+    timer.mockRestore()
+    vis.mockRestore()
+  })
+})
+
+describe('breathe', () => {
+  it('lets the page draw only once a slice of time has passed', async () => {
+    const vis = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    let now = 1000
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    await breathe() // the first one after a while yields
+    const timer = vi.spyOn(globalThis, 'setTimeout')
+    now += 5
+    await breathe()
+    expect(timer).not.toHaveBeenCalled()
+    now += 50
+    await breathe()
+    expect(timer).toHaveBeenCalledTimes(1)
+    timer.mockRestore()
+    clock.mockRestore()
+    vis.mockRestore()
   })
 })

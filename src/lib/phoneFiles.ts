@@ -13,6 +13,7 @@ import { folderKey, folderKeyOfName, folderName, groupFolders } from './folders'
 import { LIBRARY_DIR_NAME, VERSIONS_DIR_NAME, authorDirOf, sameBookOnPhone, type DuplicateGroup } from './phoneDuplicates'
 import { t } from '../i18n'
 import { shownName } from './bookName'
+import { breathe } from './wordCount'
 
 interface CapacitorBridge {
   nativePromise: <T>(plugin: string, method: string, options?: object) => Promise<T>
@@ -202,7 +203,13 @@ async function followVersions(id: string, meta: BookMeta, paths: string[], names
 /** Gives the phone's file of each book the name of its title, and, with the books folder on, the sub-folder of its library
  *  folder (moving it there). Books never put on the phone, or whose file is no longer there, are left alone.
  *  Resolves with how many were changed and how many failed. */
-export const syncPhoneNames = (ids: string[]): Promise<{ renamed: number; failed: number }> => serially(() => syncPhoneNamesNow(ids))
+export const syncPhoneNames = (ids: string[], ctx?: SyncContext): Promise<{ renamed: number; failed: number }> =>
+  serially(() => syncPhoneNamesNow(ids, ctx))
+
+/** what a name sync reads of the whole library (each folder's name on the phone, the filed versions): read once by a caller
+ *  that syncs book after book, instead of once per book. Reading it per book made organising a large library quadratic,
+ *  and froze the screen while it ran. */
+type SyncContext = { names: Map<string, string>; versions: Map<string, string[]> }
 
 /** Name syncs run one after the other: an import, an identification and a folder move can each ask for the same book at the
  *  same moment, and two of them reading the book's old path would both try to move the file, the second one finding it
@@ -214,12 +221,12 @@ function serially<T>(job: () => Promise<T>): Promise<T> {
   return run
 }
 
-async function syncPhoneNamesNow(ids: string[]): Promise<{ renamed: number; failed: number }> {
+async function syncPhoneNamesNow(ids: string[], ctx?: SyncContext): Promise<{ renamed: number; failed: number }> {
   const out = { renamed: 0, failed: 0 }
   if (!deviceBooksSupported()) return out
   const organise = libraryFolderOn()
-  const names = organise ? await phoneDirNames() : undefined
-  const versions = organise ? await versionsByBook() : new Map<string, string[]>()
+  const names = organise ? (ctx?.names ?? (await phoneDirNames())) : undefined
+  const versions = organise ? (ctx?.versions ?? (await versionsByBook())) : new Map<string, string[]>()
   for (const id of ids) {
     const [path, meta] = await Promise.all([phoneFileOf(id), getBookMeta(id)])
     if (meta && organise) {
@@ -297,14 +304,16 @@ export async function placeBooksOnPhone(
   }
   let done = 0
   const names = await phoneDirNames()
+  const ctx: SyncContext = { names, versions: await versionsByBook() }
   for (const id of ids) {
     onProgress?.(done++, ids.length)
+    await breathe() // the screen stays usable while a large library is organised
     try {
       const meta = await getBookMeta(id)
       if (!meta) continue
       const known = await phoneFileOf(id)
       if (known) {
-        const { failed } = await syncPhoneNames([id])
+        const { failed } = await syncPhoneNames([id], ctx)
         if (!failed) {
           if (meta.fromPdf) await replacePdfWithEpub(id, names)
           out.placed++
