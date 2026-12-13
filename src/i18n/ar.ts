@@ -545,6 +545,7 @@ export const ar: Record<keyof typeof he, Message> = {
   'import.pdfLarge': 'حجم ملف PDF هذا أكبر من 20 ميغابايت: يُحفظ كما هو دون تحويل.',
   'import.cancelling': 'جارٍ الإلغاء…',
   'import.bgTitle': 'جارٍ إضافة كتب إلى المكتبة',
+  'bg.working': 'القارئ يعمل في الخلفية',
   'import.bgAsk': 'بانتظار ردّك بشأن الكتب المكررة. اضغط لفتح التطبيق',
   'import.reading': 'جارٍ قراءة الكتاب…',
   'import.cancel': 'إلغاء الإضافة',

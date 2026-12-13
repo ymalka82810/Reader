@@ -540,6 +540,7 @@ export const he = {
   'import.pdfLarge': 'קובץ ה-PDF גדול מ-20MB: הוא נשמר כמו שהוא, בלי המרה.',
   'import.cancelling': 'מבטל…',
   'import.bgTitle': 'מוסיף ספרים לספרייה',
+  'bg.working': 'קורא ספרים ממשיך לעבוד ברקע',
   'import.bgAsk': 'ממתין לתשובה על ספרים כפולים. לחיצה תפתח את האפליקציה',
   'import.reading': 'קורא את הספר…',
   'import.cancel': 'ביטול ההוספה',

@@ -542,6 +542,7 @@ export const es: Record<keyof typeof he, Message> = {
   'import.pdfLarge': 'Este PDF supera los 20 MB: se conserva tal cual, sin conversión.',
   'import.cancelling': 'Cancelando…',
   'import.bgTitle': 'Añadiendo libros a la biblioteca',
+  'bg.working': 'Reader sigue trabajando en segundo plano',
   'import.bgAsk': 'Esperando tu respuesta sobre los libros duplicados. Toca para abrir la aplicación',
   'import.reading': 'Leyendo el libro…',
   'import.cancel': 'Cancelar la adición',

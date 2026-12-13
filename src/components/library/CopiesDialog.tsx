@@ -6,6 +6,7 @@ import { keeperOf, markNotCopies, mergeCopies } from '../../lib/bookCopies'
 import type { Confirm } from '../../hooks/useConfirm'
 import { Cover } from './Cover'
 import { shownName } from '../../lib/bookName'
+import { useKeepAlive } from '../../hooks/useKeepAlive'
 
 const kindOf = (b: BookMeta) => (b.kind === 'pdf' ? 'PDF' : b.fromPdf ? 'EPUB (PDF)' : 'EPUB')
 const percent = (b: BookMeta) => Math.round((b.fraction ?? 0) * 100)
@@ -26,6 +27,7 @@ export function CopiesDialog({
 }) {
   const [keepers, setKeepers] = useState<Map<BookMeta[], string>>()
   const [busy, setBusy] = useState(false)
+  useKeepAlive(busy)
 
   useEffect(() => {
     let live = true

@@ -3,6 +3,7 @@ import { Dialog } from '../Dialog'
 import { t } from '../../i18n'
 import type { DuplicateGroup } from '../../lib/phoneDuplicates'
 import { tidyMessage, tidyPhoneDuplicates } from '../../lib/phoneFiles'
+import { useKeepAlive } from '../../hooks/useKeepAlive'
 
 
 /** the file's folder, as a short hint next to its name */
@@ -14,6 +15,7 @@ const where = (path: string) => path.split('/').slice(-2, -1)[0] ?? ''
 export function PhoneDuplicatesDialog({ groups, onDone, onClose }: { groups: DuplicateGroup[]; onDone: (msg: string) => void; onClose: () => void }) {
   const [approved, setApproved] = useState(() => new Set(groups.flatMap((g) => g.surplus.map((f) => f.path))))
   const [busy, setBusy] = useState(false)
+  useKeepAlive(busy)
   const moved = groups.reduce((n, g) => n + g.versions.length, 0)
 
   const toggle = (path: string) =>

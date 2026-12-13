@@ -13,6 +13,7 @@ import { wordsReport } from '../../lib/wordModel'
 import { saveBlobToPhone } from '../../lib/phoneFiles'
 import { loadSeriesDb, seriesDbSize } from '../../lib/seriesDb'
 import { Row } from './parts'
+import { useKeepAlive } from '../../hooks/useKeepAlive'
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '—')
 /** a clue's record, which the blind tests add halves to */
@@ -24,9 +25,11 @@ export function IdentifyStats() {
   const [open, setOpen] = useState(false)
   const [books, setBooks] = useState<Awaited<ReturnType<typeof listBooks>>>()
   const [exporting, setExporting] = useState<string>()
+  useKeepAlive(exporting)
   // the blind test run from here: its progress, then the report read again
   const [blind, setBlind] = useState<string>()
   const [blindTick, setBlindTick] = useState(0)
+  useKeepAlive(blind)
   useEffect(() => {
     if (!open) return
     let live = true

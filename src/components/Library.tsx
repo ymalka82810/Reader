@@ -65,6 +65,7 @@ import {
   PasswordDialog,
 } from './library/Dialogs'
 import { BookLoader } from './BookLoader'
+import { useKeepAlive } from '../hooks/useKeepAlive'
 /** the formats offered when several books are shared at once: each as it is, or all in one format */
 const MANY_FORMATS: BookFormat[] = ['original', 'epub', 'pdf', 'docx', 'txt', 'html']
 
@@ -89,6 +90,8 @@ function addLabel(text: string) {
 
 export default function Library({ onOpen, startSettings, onSettingsClosed }: Props) {
   const [busy, setBusy] = useState<string>()
+  // a conversion, download, share, backup or OCR goes on when the app leaves the screen
+  useKeepAlive(busy)
   /** set while a long job can be cancelled from the wait dialog */
   const [cancelBusy, setCancelBusy] = useState<() => void>()
   const [downloading, setDownloading] = useState<{ books: BookMeta[]; formats: BookFormat[]; mode: 'save' | 'share' }>()

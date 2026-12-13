@@ -135,7 +135,7 @@ function identifyLibrary(ids: string[]) {
     const started = Date.now()
     setState({ running: true, identifying: true, message: t('identify.libraryProgress'), batch: { done: 0, total: ids.length }, queue: [] })
     let kept = false
-    const service = startImportService(t('identify.libraryTitle'), '').then((ok) => (kept = ok))
+    const service = startImportService(t('identify.libraryTitle'), '', 'identify').then((ok) => (kept = ok))
     let lastAt = 0
     const progress = (done: number, total: number) => {
       const now = Date.now()
@@ -160,7 +160,7 @@ function identifyLibrary(ids: string[]) {
       setBackfillLeft(undefined) // cancelled: not started again
       handlers?.showToast?.(t('identify.libraryCancelled'))
     }
-    void service.then((ok) => ok && stopImportService())
+    void service.then(() => stopImportService('identify'))
     setState({ running: false, identifying: false, message: undefined, batch: undefined, queue: [] })
     await handlers?.refresh()
     if (run.entries.length) {
@@ -200,6 +200,8 @@ function identifyAround(ids: string[]) {
   current = run
   run.done = (async () => {
     const { signal } = ctrl
+    // held like the queue, so it goes on when the app leaves the screen
+    const service = startImportService(t('identify.aroundProgress'), '', 'around')
     try {
       const r = await aroundOf(ids, signal, (done, total) =>
         setState({ running: true, identifying: true, message: t('identify.aroundProgress'), batch: { done, total }, queue: [] }),
@@ -208,6 +210,7 @@ function identifyAround(ids: string[]) {
     } catch {
       /* cancelled: the books stay as they were */
     }
+    void service.then(() => stopImportService('around'))
     setState({ running: false, identifying: false, message: undefined, batch: undefined, queue: [] })
     await handlers?.refresh()
     if (run.entries.length) {
@@ -404,7 +407,7 @@ async function work(run: Run) {
   const cancelled = signal.aborted // also while the duplicates were being asked about or added
   window.removeEventListener('beforeunload', warn)
   unwatch()
-  void service.then((ok) => ok && stopImportService()) // also when the queue ended before the service had started
+  void service.then(() => stopImportService()) // also when the queue ended before the service had started
   void wake?.release().catch(() => {}) // already released by the browser (e.g. tab was hidden): nothing to do
   setState({ running: false, message: undefined, batch: undefined, dupAsk: undefined, queue: [] })
   const error = errors.length ? errors.join('\n') : undefined

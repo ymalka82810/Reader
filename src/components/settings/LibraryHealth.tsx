@@ -9,6 +9,7 @@ import { CopiesDialog } from '../library/CopiesDialog'
 import { formatBookName, splitBookName } from '../../lib/bookName'
 import { libraryHealth, type Issue } from '../../lib/seriesHealth'
 import { Row } from './parts'
+import { useKeepAlive } from '../../hooks/useKeepAlive'
 
 /** The library's check-up (seriesHealth): the names that are almost always a mistake, read when opened. One author
  *  under several spellings is put right here, every book of it taking the spelling most of them have (and with it the
@@ -19,6 +20,7 @@ export function LibraryHealth() {
   const { pending: confirmAsk, confirm } = useConfirm()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  useKeepAlive(busy)
   const load = async () => {
     const books = await listBooks().catch(() => [] as BookMeta[])
     setState({ books, issues: libraryHealth(books), copies: copyGroups(books), apart: notCopiesCount(books) })

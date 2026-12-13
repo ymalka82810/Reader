@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   consumeScanNotificationTap,
   markSeen,
@@ -8,6 +8,7 @@ import {
   pickNew,
   readDeviceFile,
   requestNotificationAccess,
+  resetImportServiceForTests,
   startImportService,
   stopImportService,
   syncBackgroundScan,
@@ -156,6 +157,7 @@ describe('background scan', () => {
 })
 
 describe('import service', () => {
+  beforeEach(() => resetImportServiceForTests())
   const native = () => {
     const nativePromise = vi.fn(async (_p: string, method: string, _o?: object) => (method === 'startImportService' ? { started: true } : {}))
     ;(globalThis as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => true, nativePromise }
@@ -166,16 +168,60 @@ describe('import service', () => {
     const nativePromise = native()
     expect(await startImportService('מוסיף', 'ספר')).toBe(true)
     expect(nativePromise).toHaveBeenCalledWith('DeviceBooks', 'startImportService', { title: 'מוסיף', text: 'ספר' })
+    resetImportServiceForTests()
     nativePromise.mockRejectedValueOnce(new Error('refused'))
     expect(await startImportService('a', 'b')).toBe(false)
   })
 
-  it('sends progress updates and the stop', () => {
+  it('sends progress updates and the stop, a moment after the work ended', () => {
+    vi.useFakeTimers()
+    try {
+      const nativePromise = native()
+      updateImportService('כותרת', 'טקסט', 2, 5)
+      stopImportService()
+      expect(nativePromise).toHaveBeenCalledWith('DeviceBooks', 'updateImportService', { title: 'כותרת', text: 'טקסט', done: 2, total: 5 })
+      expect(nativePromise).not.toHaveBeenCalledWith('DeviceBooks', 'stopImportService', undefined)
+      vi.advanceTimersByTime(3000)
+      expect(nativePromise).toHaveBeenCalledWith('DeviceBooks', 'stopImportService', undefined)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is shared: the service stops only after the last piece of work lets go, and a hand-over keeps it running', async () => {
+    vi.useFakeTimers()
+    try {
+      const nativePromise = native()
+      const starts = () => nativePromise.mock.calls.filter((c) => c[1] === 'startImportService').length
+      const stops = () => nativePromise.mock.calls.filter((c) => c[1] === 'stopImportService').length
+      expect(await startImportService('ייבוא', '')).toBe(true)
+      expect(await startImportService('הורדה', '', 'download')).toBe(true)
+      expect(starts()).toBe(1) // the second piece of work joins the running service
+      stopImportService() // the queue ended, the download goes on
+      vi.advanceTimersByTime(5000)
+      expect(stops()).toBe(0)
+      stopImportService('download')
+      // the identification takes over right after: no stop and no new start in between
+      expect(await startImportService('זיהוי', '', 'identify')).toBe(true)
+      vi.advanceTimersByTime(5000)
+      expect(stops()).toBe(0)
+      expect(starts()).toBe(1)
+      stopImportService('identify')
+      vi.advanceTimersByTime(3000)
+      expect(stops()).toBe(1)
+      // a new piece of work starts the service again
+      await startImportService('גיבוי', '', 'backup')
+      expect(starts()).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a refused start is tried again by the next piece of work', async () => {
     const nativePromise = native()
-    updateImportService('כותרת', 'טקסט', 2, 5)
-    stopImportService()
-    expect(nativePromise).toHaveBeenCalledWith('DeviceBooks', 'updateImportService', { title: 'כותרת', text: 'טקסט', done: 2, total: 5 })
-    expect(nativePromise).toHaveBeenCalledWith('DeviceBooks', 'stopImportService', undefined)
+    nativePromise.mockRejectedValueOnce(new Error('refused'))
+    expect(await startImportService('a', 'b', 'x')).toBe(false)
+    expect(await startImportService('a', 'b', 'y')).toBe(true)
   })
 
   it('does nothing in the browser', async () => {

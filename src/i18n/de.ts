@@ -542,6 +542,7 @@ export const de: Record<keyof typeof he, Message> = {
   'import.pdfLarge': 'Dieses PDF ist größer als 20 MB: Es wird unverändert und ohne Umwandlung behalten.',
   'import.cancelling': 'Wird abgebrochen…',
   'import.bgTitle': 'Bücher werden zur Bibliothek hinzugefügt',
+  'bg.working': 'Reader arbeitet im Hintergrund',
   'import.bgAsk': 'Wartet auf deine Antwort zu doppelten Büchern. Tippe, um die App zu öffnen',
   'import.reading': 'Das Buch wird gelesen…',
   'import.cancel': 'Hinzufügen abbrechen',
