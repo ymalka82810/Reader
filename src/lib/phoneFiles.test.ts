@@ -198,13 +198,15 @@ const record = (over: Partial<BookRecord> = {}): BookRecord => ({
 })
 
 describe('a book converted from a PDF, in the books folder', () => {
-  it('keeps its EPUB there in place of the PDF', async () => {
+  it('keeps its EPUB there and files the original PDF under the versions folder', async () => {
     saveBook(record({ fromPdf: true }))
     const files = new Map([['/s/Download/גנב הברק.pdf', 5]])
     await rememberPhoneFile('p1', '/s/Download/גנב הברק.pdf')
     fakePhone(files)
     expect(await placeBooksOnPhone(['p1'])).toEqual({ placed: 1, failed: 0 })
-    expect([...files.keys()]).toEqual(['/s/Documents/קורא ספרים/ריק ריירדן/גנב הברק.epub'])
+    expect([...files.keys()].sort()).toEqual(
+      ['/s/Documents/קורא ספרים/ריק ריירדן/גנב הברק.epub', '/s/Documents/קורא ספרים/ריק ריירדן/גרסאות/PDF/גנב הברק.pdf'].sort(),
+    )
     expect(await phoneFileOf('p1')).toBe('/s/Documents/קורא ספרים/ריק ריירדן/גנב הברק.epub')
   })
 })
