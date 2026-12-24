@@ -297,7 +297,7 @@ async function pdfOpening(
   prev?: string[]
   make?: string[]
 }> {
-  const [pdfjs, { default: workerUrl }, layout, { visualOrder, fixLine }, laidOut] = await Promise.all([
+  const [pdfjs, { default: workerUrl }, layout, { visualOrder, fixLine, fixLtrRuns }, laidOut] = await Promise.all([
     import('pdfjs-dist/legacy/build/pdf.mjs'),
     import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
     import('./pdfLayout'),
@@ -326,8 +326,10 @@ async function pdfOpening(
       order === 'chars' && laidOut.looksLaidLtr(pages.flat().map((l) => fixLine(l.text, 'chars')), laid.flat().map((l) => l.text))
     if (isLaid) order = null
     const pageLines = (items: Awaited<ReturnType<typeof layout.rawItems>>) =>
-      isLaid ? laidOut.mergeWrappedRows([laidOut.laidLines(items)])[0]! : layout.readingGroups(items).flatMap(layout.buildLines)
-    const lines = (isLaid ? laidOut.mergeWrappedRows(laid) : pages).flat().map((l) => fixLine(l.text, order)).slice(0, MAX_LINES)
+      isLaid
+        ? laidOut.mergeWrappedRows([laidOut.laidLines(items)])[0]!
+        : fixLtrRuns([layout.readingGroups(items).flatMap(layout.buildLines)], order)[0]!
+    const lines = (isLaid ? laidOut.mergeWrappedRows(laid) : fixLtrRuns(pages, order)).flat().map((l) => fixLine(l.text, order)).slice(0, MAX_LINES)
     // a scan has no text layer: the first pages are drawn and read by OCR
     if (letters(lines) < MIN_LETTERS) return { opening: await scannedOpening(pdf, signal), make }
     // the first and last lines of the pages further in, for a running head, and all their lines for the names

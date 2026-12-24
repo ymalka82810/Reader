@@ -6,6 +6,8 @@ export interface Line {
   h: number
   x0: number
   x1: number
+  /** the line's text with its runs put right to left, set only when the file stores them left to right (see runsRtl) */
+  rtlText?: string
 }
 
 export const HEB = /[֐-׿]/
@@ -64,23 +66,71 @@ function needsSpace(a: RawItem, b: RawItem): boolean {
   return gap > Math.max(a.h, b.h) * WORD_GAP
 }
 
+/** The text of one line's runs in the order given, with a space wherever they stand apart. */
+function joinRuns(runs: RawItem[]): string {
+  let text = ''
+  runs.forEach((it, i) => {
+    if (i && needsSpace(runs[i - 1]!, it)) text += ' '
+    text += it.str
+  })
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+/** text that reads left to right even inside a Hebrew line: Latin words and numbers */
+const LTR = /[\p{Script=Latin}\p{N}]/u
+
+/**
+ * Some Hebrew PDFs write part of their lines (typically justified ones, placed word by word) from left to right: the
+ * line's last word comes first in the file, so joined in file order the words come out backwards, while other lines of
+ * the same page are fine. When most of a line's Hebrew runs step rightwards, this returns them in reading order: right
+ * to left, with a stretch of Latin words and numbers kept left to right. Undefined when the line is already in order.
+ */
+function runsRtl(runs: RawItem[]): RawItem[] | undefined {
+  const words = runs.filter((it) => it.str.trim())
+  if (words.filter((it) => HEB.test(it.str)).length < 2) return undefined
+  let right = 0
+  let left = 0
+  for (let i = 1; i < words.length; i++) {
+    if (words[i]!.x > words[i - 1]!.x) right++
+    else left++
+  }
+  if (right <= left * 2) return undefined
+  const out: RawItem[] = []
+  let ltr: RawItem[] = []
+  const flush = () => {
+    // spaces at the stretch's edges stay on their side of it
+    let a = 0
+    let b = ltr.length
+    while (a < b && !ltr[a]!.str.trim()) a++
+    while (b > a && !ltr[b - 1]!.str.trim()) b--
+    out.push(...ltr.slice(0, a), ...ltr.slice(a, b).reverse(), ...ltr.slice(b))
+    ltr = []
+  }
+  for (const it of runs.filter((r) => r.str).sort((p, q) => q.x + q.w - (p.x + p.w))) {
+    if (!HEB.test(it.str) && (LTR.test(it.str) || (ltr.length && !it.str.trim()))) ltr.push(it)
+    else {
+      flush()
+      out.push(it)
+    }
+  }
+  flush()
+  return out
+}
+
 /** Merge consecutive same-baseline runs into lines, in content-stream order. */
 export function buildLines(items: RawItem[]): Line[] {
-  const lines: Line[] = []
-  let cur: Line | null = null
-  let last: RawItem | null = null
+  const lines: { line: Line; runs: RawItem[] }[] = []
+  let cur: (typeof lines)[number] | null = null
   for (const it of items) {
     if (!it.str && !it.eol) continue
-    if (cur && Math.abs(it.y - cur.y) <= it.h * 0.5) {
-      if (last && needsSpace(last, it)) cur.text += ' '
-      cur.text += it.str
-      cur.x0 = Math.min(cur.x0, it.x)
-      cur.x1 = Math.max(cur.x1, it.x + it.w)
+    if (cur && Math.abs(it.y - cur.line.y) <= it.h * 0.5) {
+      cur.runs.push(it)
+      cur.line.x0 = Math.min(cur.line.x0, it.x)
+      cur.line.x1 = Math.max(cur.line.x1, it.x + it.w)
     } else {
       if (cur) lines.push(cur)
-      cur = { text: it.str, y: it.y, h: it.h, x0: it.x, x1: it.x + it.w }
+      cur = { line: { text: '', y: it.y, h: it.h, x0: it.x, x1: it.x + it.w }, runs: [it] }
     }
-    last = it
     if (it.eol && cur) {
       lines.push(cur)
       cur = null
@@ -88,7 +138,11 @@ export function buildLines(items: RawItem[]): Line[] {
   }
   if (cur) lines.push(cur)
   return lines
-    .map((l) => ({ ...l, text: l.text.replace(/\s+/g, ' ').trim() }))
+    .map(({ line, runs }) => {
+      const text = joinRuns(runs)
+      const rtl = runsRtl(runs)
+      return rtl ? { ...line, text, rtlText: joinRuns(rtl) } : { ...line, text }
+    })
     .filter((l) => l.text)
 }
 

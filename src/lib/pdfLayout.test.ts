@@ -25,3 +25,16 @@ describe('buildLines: spaces between runs', () => {
     expect(buildLines([item('one', 100, 20, 700), item('two', 100, 20, 650)]).map((l) => l.text)).toEqual(['one', 'two'])
   })
 })
+
+describe('buildLines: a line written left to right', () => {
+  const run = (str: string, x: number, w = 30) => ({ str, x, y: 700, w, h: 10, eol: false })
+
+  it('offers the right-to-left reading, keeping a number stretch and a split-off comma in place', () => {
+    const [l] = buildLines([run(',', 62, 3), run('עולם', 65), run('12', 105, 12), run('34', 121, 12), run('שלום', 145), run('אמר', 185)])
+    expect(l!.rtlText).toBe('אמר שלום 12 34 עולם,')
+  })
+
+  it('leaves a line written right to left alone', () => {
+    expect(buildLines([run('שלום', 200), run('עולם', 165), run('טוב', 130)])[0]!.rtlText).toBeUndefined()
+  })
+})

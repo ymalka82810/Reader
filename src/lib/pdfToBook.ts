@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { buildLines, looksTabular, normalizeStreamOrder, rawItems, readingGroups, type Line } from './pdfLayout'
 import { laidLines, looksLaidLtr, mergeWrappedRows } from './pdfLaid'
 import { isPictorialPage, looksLikeComic, pageImageCoverage } from './pdfImages'
-import { detectHeadings, fixLine, isBlankPixels, isPoorPage, joinPages, stripRunningLines, toParagraphs, visualOrder } from './pdfText'
+import { detectHeadings, fixLine, fixLtrRuns, isBlankPixels, isPoorPage, joinPages, stripRunningLines, toParagraphs, visualOrder } from './pdfText'
 
 const PAGES_PER_SECTION = 8
 /** a page with less text than this is treated as an image (a scan) */
@@ -224,6 +224,7 @@ export async function extractPdf(
   const chars = pages.flat().map((l) => l.text).join('')
 
   let reversed = visualOrder(pages)
+  pages = fixLtrRuns(pages, reversed)
   if (reversed === 'chars' && looksLaidLtr(pages.flat().map((l) => fixLine(l.text, 'chars')), laid.flat().map((l) => l.text))) {
     pages = mergeWrappedRows(laid)
     reversed = null
@@ -314,4 +315,4 @@ export function bookFromSections(x: LegacyPdfBook) {
   book.getTOCFragment = (doc: Document) => doc.documentElement
   book.destroy = () => urls.forEach((u) => URL.revokeObjectURL(u))
   return book
-}
+}
