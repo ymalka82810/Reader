@@ -568,25 +568,22 @@ export async function tidyPhoneDuplicates(groups: DuplicateGroup[], approved: Se
 
 const isPdfPath = (path: string) => path.toLowerCase().endsWith('.pdf')
 
-/** whether the installed app can delete a file in the books folder: an older APK has no `remove`, and a probe with no path
- *  is refused by the method itself ("remove") but by the bridge (anything else) when the method is missing */
-let canRemove: Promise<boolean> | undefined
-const removeSupported = () =>
-  (canRemove ??= call('remove', { path: '' }).then(
-    () => true,
-    (e: unknown) => e instanceof Error && ['remove', 'outside', 'missing', 'notbook'].includes(e.message),
-  ))
-
-/** A book converted from a PDF is read as its EPUB, so in the books folder the EPUB is the book's file: it is written next
- *  to the PDF, the book is tied to it, and the PDF is deleted. Left as it is on an older APK that cannot delete, so the
- *  folder never holds both. */
+/** A book converted from a PDF is read as its EPUB, so in the books folder the EPUB is the book's file: it is written there,
+ *  the book is tied to it, and the original PDF is filed in the book's versions folder. The PDF is never deleted: a
+ *  conversion that went wrong can only be redone from it. One that cannot be moved now stays where it is. */
 async function replacePdfWithEpub(id: string, names: Map<string, string>): Promise<void> {
   const pdf = await phoneFileOf(id)
-  if (!pdf || !isPdfPath(pdf) || !(await removeSupported())) return
+  if (!pdf || !isPdfPath(pdf)) return
   const rec = await getBook(id)
   if (!rec?.fromPdf) return
   await writeToPhone(id, rec.file, bookFileName(rec), bookPhoneDir(rec, names))
-  await call('remove', { path: pdf }).catch(() => {})
+  try {
+    const res = await call<DeviceFile>('place', { path: pdf, name: bookFileName(rec, 'pdf'), dir: versionPhoneDir(rec, 'pdf', names) })
+    await markSeen([res]).catch(() => {})
+    await set(res.path, id, versionFilesStore)
+  } catch (e) {
+    console.warn('original PDF not filed', e)
+  }
 }
 
 /** Removes the empty sub-folders of the books folder (left by books moved to another folder, or by a spelling of an
