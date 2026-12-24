@@ -55,7 +55,7 @@ describe('tick', () => {
 describe('breathe', () => {
   it('lets the page draw only once a slice of time has passed', async () => {
     const vis = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-    let now = 1000
+    let now = performance.now() + 10_000 // past any breath an earlier test took
     const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
     await breathe() // the first one after a while yields
     const timer = vi.spyOn(globalThis, 'setTimeout')
