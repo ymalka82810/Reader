@@ -51,10 +51,11 @@ export const LARGE_PDF_BYTES = 20 * 1024 * 1024
 /**
  * Version of the PDF→EPUB conversion (lib/pdfToBook), stored on each converted book. Raise it whenever the conversion's text
  * gets better (2: words no longer glued together; 3: each table-of-contents entry on its own line; 4: Hebrew set left to right,
- * see lib/pdfLaid; 5: a comic is no longer turned into text, see lib/pdfImages): adding the same PDF again then converts it afresh
+ * see lib/pdfLaid; 5: a comic is no longer turned into text, see lib/pdfImages;
+ * 6: lines a PDF writes left to right no longer come out with their words backwards): adding the same PDF again then converts it afresh
  * instead of refusing it, and a comic that an older version wrecked becomes the PDF itself again.
  */
-export const PDF_CONVERSION = 5
+export const PDF_CONVERSION = 6
 /** a text file this big is a whole collection, not a book; converting it would freeze a phone and take hundreds of MB of memory */
 export const MAX_TXT_BYTES = 15 * 1024 * 1024
 

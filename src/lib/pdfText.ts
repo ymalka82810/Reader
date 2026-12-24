@@ -128,6 +128,15 @@ export function fixWordVisual(s: string): string {
     .join(' ')
 }
 
+/**
+ * In a PDF read as ordinary Hebrew (no whole-document visual order), take the lines the file stores left to right in
+ * their right-to-left reading (Line.rtlText). A visual-order PDF is left alone: its own fix turns the lines around.
+ */
+export function fixLtrRuns(pages: Line[][], order: VisualOrder): Line[][] {
+  if (order) return pages
+  return pages.map((lines) => lines.map((l) => (l.rtlText ? { ...l, text: l.rtlText } : l)))
+}
+
 /** Turn a line extracted from a visual-order PDF back into reading order. */
 export function fixLine(s: string, order: VisualOrder | boolean): string {
   if (order === true || order === 'chars') return fixVisual(s)
