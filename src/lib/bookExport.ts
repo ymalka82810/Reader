@@ -5,6 +5,7 @@
 import type { PdfOptions } from './pdfOptions'
 
 import type { BookRecord } from './db'
+import { isGarbledPage } from './garbledPage'
 import { tick } from './wordCount'
 
 /** 'original' is the stored file as it is, whatever its format */
@@ -177,8 +178,10 @@ export async function readEpub(file: Blob, signal?: AbortSignal): Promise<Omit<B
   for (const [i, it] of spine.entries()) {
     if (i % 10 === 9) await tick()
     signal?.throwIfAborted()
-    const html = await zip.file(it.href)?.async('string')
-    if (!html) continue
+    // decoded here: the zip library's own decoder hides the marks of bytes that are not text
+    const bytes = await zip.file(it.href)?.async('uint8array')
+    const html = bytes && new TextDecoder().decode(bytes)
+    if (!html || isGarbledPage(html)) continue
     const blocks = sectionBlocks(html, it.href)
     for (const b of blocks) {
       if (b.t !== 'img') {

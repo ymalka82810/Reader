@@ -4,7 +4,7 @@ import type { FoliateRelocateDetail, FoliateView } from 'foliate-js/view.js'
 import { Overlayer } from 'foliate-js/overlayer.js'
 import { flattenToc, type FlatTocItem } from '../components/reader/toc'
 import { getBook } from '../lib/db'
-import { alignDocDir, firstSectionShowsImage, fixBookDir, guardBookEdges, isFixedLayout, markOwnStyles, setBookStyles, startAtFirstSection } from '../lib/foliateFixes'
+import { alignDocDir, blankGarbledPages, firstSectionShowsImage, fixBookDir, guardBookEdges, isFixedLayout, markOwnStyles, setBookStyles, startAtFirstSection } from '../lib/foliateFixes'
 import { resetPageScroll } from '../lib/pdfZoom'
 import { bookFromSections } from '../lib/pdfToBook'
 import { t } from '../i18n'
@@ -86,6 +86,7 @@ export function useFoliateView(
         await view.open(source)
         if (cancelled) return
         viewRef.current = view
+        blankGarbledPages(view)
 
         applySettings(view, settingsRef.current, faceRef.current)
 
