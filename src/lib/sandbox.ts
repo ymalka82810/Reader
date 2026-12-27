@@ -1,3 +1,4 @@
+import { isGarbledPage } from './garbledPage'
 // Interactive (scripted) EPUBs run in a sandboxed iframe, see interactive.html. Everything that crosses the
 // boundary is defined and checked here: the book's scripts can only send the few messages below.
 
@@ -61,6 +62,7 @@ export async function toSandboxHtml(
   mediaType: string,
   readBlob: (url: string) => Promise<Blob> = (url) => fetch(url).then((r) => r.blob()),
 ): Promise<string> {
+  if (isGarbledPage(text)) text = '<html><body></body></html>'
   const type = mediaType === 'text/html' ? 'text/html' : 'application/xhtml+xml'
   let doc = new DOMParser().parseFromString(text, type)
   if (doc.querySelector('parsererror')) doc = new DOMParser().parseFromString(text, 'text/html')

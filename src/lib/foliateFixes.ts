@@ -1,4 +1,5 @@
 import type { FoliateView } from 'foliate-js/view.js'
+import { isGarbledPage } from './garbledPage'
 
 const RTL_LANGS = new Set(['he', 'iw', 'yi', 'ar', 'fa', 'ur', 'ps', 'dv', 'ckb', 'sd', 'ug', 'heb', 'ara', 'fas', 'per', 'urd'])
 const RTL_SCRIPT = /[\p{Script=Hebrew}\p{Script=Arabic}]/u
@@ -37,6 +38,17 @@ export function alignDocDir(view: FoliateView, doc: Document) {
     root.dir === 'rtl' || doc.body?.dir === 'rtl' || doc.defaultView?.getComputedStyle(doc.body).direction === 'rtl'
   if (docRtl) view.book.dir = 'rtl'
   else if (view.book.dir === 'rtl') root.dir = 'rtl'
+}
+
+/** A damaged page (binary junk instead of text) is shown blank rather than as screens of gibberish.
+ *  Must run before the first page loads. */
+export function blankGarbledPages(view: FoliateView) {
+  const book = view.book as { transformTarget?: EventTarget }
+  book.transformTarget?.addEventListener('data', (e) => {
+    const detail = (e as CustomEvent<{ data: unknown; type: string }>).detail
+    if (!/html/i.test(detail.type)) return
+    detail.data = Promise.resolve(detail.data).then((d) => (typeof d === 'string' && isGarbledPage(d) ? '<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body></body></html>' : d))
+  })
 }
 
 /** index of the first section the reader turns pages through (the cover page of most books) */
